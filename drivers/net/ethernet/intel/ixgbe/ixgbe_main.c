@@ -7415,6 +7415,24 @@ static int ixgbe_change_mtu(struct net_device *netdev, int new_mtu)
 	return 0;
 }
 
+static void ixgbe_set_queue_napi(struct ixgbe_adapter *adapter, bool link)
+{
+	struct ixgbe_ring *ring;
+	int i;
+
+	for (i = 0; i < adapter->num_rx_queues; i++) {
+		ring = adapter->rx_ring[i];
+		netif_queue_set_napi(adapter->netdev, i, NETDEV_QUEUE_TYPE_RX,
+				     link ? &ring->q_vector->napi : NULL);
+	}
+
+	for (i = 0; i < adapter->num_tx_queues; i++) {
+		ring = adapter->tx_ring[i];
+		netif_queue_set_napi(adapter->netdev, i, NETDEV_QUEUE_TYPE_TX,
+				     link ? &ring->q_vector->napi : NULL);
+	}
+}
+
 /**
  * ixgbe_open - Called when a network interface is made active
  * @netdev: network interface device structure
@@ -7473,6 +7491,7 @@ int ixgbe_open(struct net_device *netdev)
 	ixgbe_ptp_init(adapter);
 
 	ixgbe_up_complete(adapter);
+	ixgbe_set_queue_napi(adapter, true);
 
 	udp_tunnel_nic_reset_ntf(netdev);
 	if (adapter->hw.mac.type == ixgbe_mac_e610) {
@@ -7517,6 +7536,8 @@ static void ixgbe_close_suspend(struct ixgbe_adapter *adapter)
 	} else {
 		ixgbe_down(adapter);
 	}
+
+	ixgbe_set_queue_napi(adapter, false);
 
 	ixgbe_free_irq(adapter);
 
